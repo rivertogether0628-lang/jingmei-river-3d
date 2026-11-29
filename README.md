@@ -8,12 +8,25 @@
 
 | 動作 | 手機 | 電腦 |
 | --- | --- | --- |
-| 前進／轉彎 | 左下虛擬搖桿 | WASD 或方向鍵 |
+| 前進／轉彎 | 手指按住畫面左半邊任何地方（浮動搖桿） | WASD 或方向鍵 |
 | 上升／下降 | 右下 ▲ ▼ 按鈕 | 空白鍵／Shift（或 E／Q） |
 | 自動導航 | 左上「🧭 自動」切換 | 同左 |
-| 資料來源 | 左上「📚」 | 同左 |
+| 設定、資料來源 | 左上「⚙️ 📚」 | 同左 |
 
-自動導航開啟時，只要往前推搖桿，翠鳥就會自己轉向下一個知識光柱。
+- 自動導航開啟時，只要往前推，翠鳥就會自己轉向下一個知識光柱。
+- 進度會自動存在瀏覽器裡，關掉再開可以「繼續飛行」；設定裡可清除進度。
+- 結算有三顆星：完成知識收集 1 顆、測驗答對 5 題以上 1 顆、測驗全對且撿起八成以上垃圾 1 顆。
+
+## 遊戲設計優化（參考的 skill 與指南）
+
+| 參考來源 | 套用到遊戲的做法 |
+| --- | --- |
+| [game-feel skill](https://claudeskills.info/skills/gamedev-skills/awesome-gamedev-agent-skills/game-feel/)（gamedev-skills） | 回饋分級：撿垃圾是小回饋（水花粒子、擠壓回彈、輕震、音效、計數跳動），進光柱是大回饋（金色粒子爆發、0.1 秒頓幀、視角衝擊、震動、和弦）；擠壓伸展用 easeOutBack 回彈；頓幀用真實時間計時；提供「減少畫面晃動」 |
+| [Apple HIG：Game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls) | 浮動搖桿（拇指按哪裡就出現在哪裡）、左手移動右手動作、按鈕 ≥ 44pt 且有按下狀態、避開瀏海與 Home 條（safe-area）、次要選單放上方 |
+| [Descenders 手機操作設計](https://www.gamedeveloper.com/game-platforms/deep-dive-creating-the-touch-controls-for-descenders-on-mobile)（Game Developer） | 畫面上的元件越少越好：只留一個搖桿和兩個高度鍵，資料來源收進設定 |
+| [build-mobile-threejs-games](https://tessl.io/registry/skills/github/MengTo/Skills/build-mobile-threejs-games)（MengTo） | 直向橫向都能玩、旋轉不重置進度、切到背景自動暫停、音效在第一次觸碰後才啟動、低階裝置畫質選項 |
+| [optimize-threejs-games](https://tessl.io/registry/skills/github/MengTo/Skills/optimize-threejs-games)、[threejs-performance](https://tessl.io/registry/skills/github/CloudAI-X/threejs-skills/threejs-performance) | 粒子用物件池且有上限、迴圈內不配置新物件、靜態物件關閉 matrixAutoUpdate、小地圖降到 15 FPS 更新、載入時 `compileAsync` 預先編譯著色器、像素比上限 2、偵測到低於 40 FPS 自動降畫質 |
+| 新手引導（一次教一件事） | 依序提示：往前飛 → 跟著箭頭找光柱 → 按 ▼ 撿垃圾，玩家做到才進下一步 |
 
 ## 資料正確性原則
 
@@ -48,7 +61,7 @@
 - 純靜態網站，不需要建置步驟：`index.html` + `js/*.js` + `style.css`
 - 3D 引擎：[three.js](https://threejs.org/) r170（已放在 `vendor/`，MIT 授權，不依賴外部 CDN）
 - 手機效能：InstancedMesh 繪製樹木與房屋、無即時陰影、霧化遠景、依裝置調整解析度，偵測到低於 40 FPS 時自動降低畫質
-- 所有 3D 模型（翠鳥、地形、河道）皆以程式產生，無外部素材
+- 所有 3D 模型（翠鳥、地形、河道）與音效（WebAudio 即時合成）皆以程式產生，無外部素材
 
 ### 本機執行
 

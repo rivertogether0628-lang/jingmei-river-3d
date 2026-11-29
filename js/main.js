@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SOURCES, RIVER_LONLAT, TRIBUTARIES, XINDIAN_LONLAT, STATIONS, QUIZ } from './data.js';
+import { settings, saveSettings, unlockAudio, setSound, suspendAudio, resumeAudio, setAmbient, sfx, buzz, Particles, easeOutBack } from './juice.js';
 
 // ---------------------------------------------------------------
 // 座標換算：經緯度 → 遊戲座標（1 單位 ≈ 20 公尺，示意用）
@@ -87,7 +88,8 @@ function terrainHeightRaw(x, z, d) {
 const canvas = $('scene');
 const dpr = window.devicePixelRatio || 1;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, powerPreference: 'high-performance' });
-let pixelRatio = Math.min(dpr, isTouch ? 1.5 : 2);
+const qualityRatio = () => settings.quality === 'low' ? 1 : settings.quality === 'high' ? Math.min(dpr, 2) : Math.min(dpr, isTouch ? 1.5 : 2);
+let pixelRatio = qualityRatio();
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -236,8 +238,10 @@ for (const w of waterways.slice(1, 4)) {
     const x = t.c.x + Math.cos(a) * r, z = t.c.y + Math.sin(a) * r;
     const h = groundAt(x, z), d = distAt(x, z);
     if (d < 7 || h > 9) continue;
+    const slope = Math.abs(groundAt(x + 3, z) - groundAt(x - 3, z)) + Math.abs(groundAt(x, z + 3) - groundAt(x, z - 3));
+    if (slope > 2.5) continue;
     const big = t.r > 40;
-    const sx = 3 + Math.random() * 4, sz = 3 + Math.random() * 4;
+    const sx = big ? 3 + Math.random() * 4 : 2 + Math.random() * 1.8, sz = big ? 3 + Math.random() * 4 : 2 + Math.random() * 1.8;
     const sy = big ? 3 + Math.random() * (Math.random() < 0.15 ? 18 : 8) : 2 + Math.random() * 3;
     p.set(x, h - 0.2, z); s.set(sx, sy, sz);
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28);
@@ -292,7 +296,7 @@ const PLACE_LABELS = [
 ];
 for (const L of PLACE_LABELS) {
   const v = toXZ(L.ll);
-  const sp = makeLabel(L.t, L.water ? { bg: 'rgba(27,143,199,0.85)', fg: '#ffffff', size: 40, scale: 0.13 } : { size: 48, scale: 0.16 });
+  const sp = makeLabel(L.t, L.water ? { bg: 'rgba(27,143,199,0.85)', fg: '#ffffff', size: 40, scale: 0.13 } : { size: 48, scale: 0.12 });
   sp.position.set(v.x, Math.max(groundAt(v.x, v.y), 0) + (L.water ? 9 : 22), v.y);
   scene.add(sp);
 }
@@ -394,6 +398,7 @@ const wings = [];
   bird.scale.setScalar(1.25);
 }
 scene.add(bird);
+const particles = new Particles(scene, 180);
 
 // ---------------------------------------------------------------
 // 玩家狀態
@@ -404,6 +409,21 @@ const player = {
   x: startXZ.x, z: startXZ.y, y: 22, yaw: Math.atan2(startTan.x, startTan.z), speed: 0, bank: 0, pitch: 0,
 };
 let autopilot = true;
+const PKEY = 'jingmei-river-3d:progress';
+function saveProgress() {
+  try {
+    localStorage.setItem(PKEY, JSON.stringify({
+      s: stations.filter((x) => x.collected).map((x) => x.id),
+      t: trash.map((x, i) => (x.got ? i : -1)).filter((i) => i >= 0),
+      time: flightTime,
+      p: [Math.round(player.x), Math.round(player.z), +player.yaw.toFixed(2)],
+    }));
+  } catch (_) { /* ignore */ }
+}
+function loadProgress() {
+  try { return JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (_) { return null; }
+}
+let flightTime = 0;
 const input = { jx: 0, jy: 0, up: false, down: false, keys: new Set() };
 let running = false, paused = true;
 
@@ -411,7 +431,8 @@ let running = false, paused = true;
 // 操作：虛擬搖桿 + 按鈕 + 鍵盤
 // ---------------------------------------------------------------
 {
-  const joy = $('joystick'), stick = $('stick');
+  // 浮動搖桿：手指按在畫面左半邊任何位置，搖桿就出現在拇指底下（Apple HIG 建議）
+  const zone = $('joyzone'), joy = $('joystick'), stick = $('stick');
   let id = null, cx = 0, cy = 0;
   const R = 50;
   const move = (e) => {
@@ -421,17 +442,28 @@ let running = false, paused = true;
     stick.style.transform = `translate(${dx}px, ${dy}px)`;
     input.jx = dx / R; input.jy = dy / R;
   };
-  joy.addEventListener('pointerdown', (e) => {
-    id = e.pointerId; joy.setPointerCapture(id);
-    const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-    move(e); hideHint();
+  zone.addEventListener('pointerdown', (e) => {
+    if (id !== null) return;
+    id = e.pointerId; zone.setPointerCapture(id);
+    unlockAudio();
+    const zr = zone.getBoundingClientRect(), h = joy.offsetWidth / 2;
+    cx = clamp(e.clientX, zr.left + h, zr.right - h);
+    cy = clamp(e.clientY, zr.top + h, zr.bottom - h);
+    joy.style.left = `${cx - zr.left - h}px`; joy.style.top = `${cy - zr.top - h}px`;
+    joy.style.bottom = 'auto';
+    joy.classList.add('active');
+    move(e);
   });
-  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-  const end = (e) => { if (e.pointerId !== id) return; id = null; input.jx = input.jy = 0; stick.style.transform = ''; };
-  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  const end = (e) => {
+    if (e.pointerId !== id) return;
+    id = null; input.jx = input.jy = 0; stick.style.transform = '';
+    joy.classList.remove('active'); joy.style.left = ''; joy.style.top = ''; joy.style.bottom = '';
+  };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
 
   const hold = (el, key) => {
-    const on = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); hideHint(); };
+    const on = (e) => { e.preventDefault(); unlockAudio(); input[key] = true; el.classList.add('active'); buzz(8); };
     const off = () => { input[key] = false; el.classList.remove('active'); };
     el.addEventListener('pointerdown', on);
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
@@ -441,16 +473,23 @@ let running = false, paused = true;
   addEventListener('keydown', (e) => {
     input.keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
-    hideHint();
+    unlockAudio();
   });
   addEventListener('keyup', (e) => input.keys.delete(e.code));
   addEventListener('blur', () => input.keys.clear());
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
-let hintHidden = false;
-function hideHint() {
-  if (hintHidden) return; hintHidden = true;
-  setTimeout(() => { $('hint').style.opacity = '0'; }, 1500);
+// 新手引導：一次只教一件事，做到了才進下一步
+const COACH = isTouch
+  ? ['👆 手指按住畫面左半邊，往上推就能往前飛', '🧭 跟著左上的橘色箭頭，飛進發光的光柱', '⬇️ 按住右下 ▼ 貼近水面，掠過就能撿起垃圾']
+  : ['⌨️ 按住 W 或 ↑ 往前飛，A／D 轉彎', '🧭 跟著左上的橘色箭頭，飛進發光的光柱', '⬇️ 按住 Shift 貼近水面，掠過就能撿起垃圾'];
+let coachStep = 0;
+function setCoach(step) {
+  coachStep = step;
+  const h = $('hint');
+  if (step >= COACH.length) { h.classList.add('fade'); return; }
+  h.textContent = COACH[step]; h.classList.remove('fade');
+  h.classList.remove('pulse'); void h.offsetWidth; h.classList.add('pulse');
 }
 
 // ---------------------------------------------------------------
@@ -467,6 +506,7 @@ function hide(id) { $(id).classList.add('hidden'); }
 
 function openCard(st) {
   paused = true;
+  sfx.chime();
   $('card-icon').textContent = st.icon;
   $('card-title').textContent = `${st.index + 1}. ${st.name}`;
   $('card-text').textContent = st.text;
@@ -474,9 +514,11 @@ function openCard(st) {
   show('card');
 }
 $('btn-card-close').onclick = () => {
-  hide('card'); paused = false;
+  hide('card'); paused = false; sfx.tap();
+  if (coachStep === 1) setCoach(2);
   if (stations.every((s) => s.collected)) {
     show('btn-quiz');
+    sfx.fanfare(); buzz([30, 60, 30, 60, 60]);
     toast('🎉 9 則知識全部收集完成！');
   }
 };
@@ -484,7 +526,7 @@ $('btn-card-close').onclick = () => {
 $('sources-list').innerHTML = Object.values(SOURCES)
   .map((s) => `<li>${s.publisher}〈${s.title}〉<br><a href="${s.url}" target="_blank" rel="noopener">${s.url}</a></li>`)
   .join('');
-$('btn-sources').onclick = () => { paused = true; show('sources'); };
+$('btn-sources').onclick = () => { paused = true; sfx.tap(); hide('settings'); show('sources'); };
 $('btn-sources-close').onclick = () => { hide('sources'); paused = false; };
 
 let toastTimer = 0;
@@ -519,8 +561,8 @@ function answer(oi, btn) {
   const buttons = [...$('quiz-options').children];
   if (buttons.some((b) => b.disabled)) return;
   buttons.forEach((b, k) => { b.disabled = true; if (order[k] === item.answer) b.classList.add('correct'); });
-  if (oi === item.answer) { score++; $('quiz-feedback').textContent = '✅ 答對了！'; }
-  else { btn.classList.add('wrong'); $('quiz-feedback').textContent = '❌ 再想想，正確答案已標示'; }
+  if (oi === item.answer) { score++; sfx.correct(); buzz(15); $('quiz-feedback').textContent = '✅ 答對了！'; }
+  else { btn.classList.add('wrong'); sfx.wrong(); buzz([40, 40, 40]); $('quiz-feedback').textContent = '❌ 再想想，正確答案已標示'; }
   $('btn-quiz-next').textContent = qi === QUIZ.length - 1 ? '看結果' : '下一題';
   show('btn-quiz-next');
 }
@@ -529,9 +571,14 @@ $('btn-quiz-next').onclick = () => {
   if (qi < QUIZ.length) { renderQ(); return; }
   hide('quiz');
   const trashGot = trash.filter((t) => t.got).length;
-  $('result-title').textContent = score >= 5 ? '景美溪守護翠鳥！' : '再飛一趟景美溪吧！';
+  const stars = 1 + (score >= 5 ? 1 : 0) + (score === QUIZ.length && trashGot >= trash.length * 0.8 ? 1 : 0);
+  $('result-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('result-title').textContent = stars === 3 ? '景美溪守護翠鳥！' : stars === 2 ? '景美溪小專家！' : '再飛一趟景美溪吧！';
+  const mm = Math.floor(flightTime / 60), ss = Math.round(flightTime % 60);
+  if (stars === 3) { sfx.fanfare(); buzz([30, 60, 30, 60, 80]); }
   $('result-text').innerHTML =
-    `測驗答對 <b>${score} / ${QUIZ.length}</b> 題，撿起 <b>${trashGot} / ${trash.length}</b> 件垃圾。<br>` +
+    `測驗答對 <b>${score} / ${QUIZ.length}</b> 題，撿起 <b>${trashGot} / ${trash.length}</b> 件垃圾，飛行 <b>${mm} 分 ${ss} 秒</b>。<br>` +
+    (stars < 3 ? '<span class="small">三顆星條件：測驗全對，並撿起八成以上的垃圾。</span><br>' : '') +
     (trashGot < trash.length ? '溪面上還有垃圾沒撿完，低飛掠過水面就能撿起來喔！' : '溪面乾乾淨淨，翠鳥最喜歡乾淨的河川了！');
   show('result');
 };
@@ -540,15 +587,23 @@ $('btn-result-retry').onclick = startQuiz;
 $('btn-result-continue').onclick = () => { hide('result'); paused = false; };
 
 $('btn-start').onclick = () => {
+  unlockAudio(); sfx.tap();
   hide('start'); show('hud'); setupMini();
   running = true; paused = false;
-  if (!isTouch) $('hint').textContent = 'WASD／方向鍵：前進與轉彎　空白鍵：上升　Shift：下降';
+  const done = stations.filter((s) => s.collected).length;
+  setCoach(done > 0 ? (trash.some((x) => x.got) ? 3 : 2) : 0);
+  if (stations.every((s) => s.collected)) show('btn-quiz');
   updateStats();
 };
+$('btn-restart').onclick = () => {
+  try { localStorage.removeItem(PKEY); } catch (_) { /* ignore */ }
+  location.reload();
+};
 
-function updateStats() {
+function updateStats(bump) {
   $('stat-know').textContent = `📖 ${stations.filter((s) => s.collected).length}/${stations.length}`;
   $('stat-trash').textContent = `🧹 ${trash.filter((t) => t.got).length}/${trash.length}`;
+  if (bump) { const el = $(bump); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 
 // ---------------------------------------------------------------
@@ -595,12 +650,19 @@ function drawMini() {
 // ---------------------------------------------------------------
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const _want = new THREE.Vector3(), _look = new THREE.Vector3();
 let first = true, t = 0;
+let timeScale = 1, hitStop = 0;      // 頓幀（hit-stop）
+let squash = 1;                       // 翠鳥擠壓伸展動畫進度（1 = 靜止）
+let fovKick = 0;                      // 收集時的視角衝擊
+let pendingCard = null, pendingTimer = 0;
+let miniTimer = 0, lastCompass = '';
 let fpsFrames = 0, fpsTime = 0, fpsChecked = false;
 
 function nextTarget() { return stations.find((s) => !s.collected); }
 
 function update(dt) {
+  flightTime += dt;
   // 輸入
   let fwd = -input.jy, turn = input.jx;
   const k = input.keys;
@@ -612,6 +674,7 @@ function update(dt) {
   const down = input.down || k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyQ');
 
   const targetSpeed = Math.max(0, fwd) * 26 + Math.min(0, fwd) * 6;
+  if (coachStep === 0 && player.speed > 8) setCoach(1);
   player.speed += (targetSpeed - player.speed) * (1 - Math.exp(-3 * dt));
   // 自動導航：沒有轉向輸入時，緩緩轉向下一個知識光柱
   const tgA = autopilot && Math.abs(turn) < 0.15 && player.speed > 1 ? nextTarget() : null;
@@ -644,34 +707,57 @@ function update(dt) {
   bird.position.set(player.x, player.y + Math.sin(t * 3) * 0.15, player.z);
   bird.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   bird.rotateZ(player.bank);
+  // 擠壓伸展：收集瞬間 (1.3, 0.7)，再以 easeOutBack 回彈
+  if (squash < 1) {
+    squash = Math.min(1, squash + dt / 0.18);
+    const e = easeOutBack(squash);
+    const sx = 1.3 + (1 - 1.3) * e, sy = 0.7 + (1 - 0.7) * e;
+    bird.scale.set(1.25 * sx, 1.25 * sy, 1.25 * sx);
+  }
+  setAmbient(clamp(1 - (player.y - WATER_Y) / 25, 0, 1));
   const flap = player.speed > 2 || up ? Math.sin(t * (up ? 22 : 14)) * 0.7 : Math.sin(t * 4) * 0.15 + 0.2;
   for (const w of wings) w.rotation.z = flap * w.userData.side;
 
   // 相機（第三人稱）
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-  const want = new THREE.Vector3(player.x - fx * 17, player.y + 8, player.z - fz * 17);
+  const want = _want.set(player.x - fx * 17, player.y + 8, player.z - fz * 17);
   const wantG = Math.max(groundAt(want.x, want.z), WATER_Y) + 2.5;
   if (want.y < wantG) want.y = wantG;
-  const look = new THREE.Vector3(player.x + fx * 12, player.y - 1, player.z + fz * 12);
+  const look = _look.set(player.x + fx * 12, player.y - 1, player.z + fz * 12);
   if (first) { camPos.copy(want); camLook.copy(look); first = false; }
   camPos.lerp(want, 1 - Math.exp(-4 * dt));
   camLook.lerp(look, 1 - Math.exp(-6 * dt));
   camera.position.copy(camPos);
   camera.lookAt(camLook);
+  // 速度感：越快視角越廣；收集時短暫「衝擊」
+  fovKick *= Math.exp(-6 * dt);
+  const motion = settings.reduceMotion ? 0.3 : 1;
+  const fov = 62 + (player.speed / 26) * 8 * motion + fovKick * motion;
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  if (!settings.reduceMotion) camera.rotateZ(player.bank * 0.12);
 
   // 光柱動畫與觸發
   for (const s of stations) {
     s.ring.rotation.y += dt * 1.5;
     s.ring.position.y = 6 + Math.sin(t * 2 + s.index) * 1.5;
     if (!s.collected) {
-      s.beamMat.opacity = 0.26 + Math.sin(t * 3 + s.index) * 0.08;
       const d = Math.hypot(player.x - s.x, player.z - s.z);
-      if (d < 9 && player.y < 75) {
+      // 預期感：越靠近，光柱越亮、光環越大
+      const near = clamp(1 - (d - 9) / 60, 0, 1);
+      s.beamMat.opacity = 0.24 + near * 0.25 + Math.sin(t * (3 + near * 5) + s.index) * 0.08;
+      s.ring.scale.setScalar(1 + near * 0.5);
+      if (near > 0.3 && !s.pinged) { s.pinged = true; sfx.near(); }
+      if (d < 9 && player.y < 75 && !pendingCard) {
         s.collected = true;
-        s.beamMat.color.set('#5fd3a0'); s.beamMat.opacity = 0.12; s.ringMat.color.set('#5fd3a0');
-        updateStats();
-        openCard(s);
-        return;
+        s.beamMat.color.set('#5fd3a0'); s.beamMat.opacity = 0.12; s.ringMat.color.set('#5fd3a0'); s.ring.scale.setScalar(1);
+        // 大型回饋：粒子爆發 + 頓幀 + 視角衝擊 + 震動 + 音效，約 0.45 秒後才開知識卡
+        particles.burst(player.x, player.y + 1, player.z, 40, '#ffd27a', 14, 10, 1.0);
+        particles.burst(s.x, 8, s.z, 30, '#ffffff', 10, 16, 1.2);
+        hitStop = settings.reduceMotion ? 0 : 0.1;
+        fovKick = 10; squash = 0;
+        buzz([20, 40, 30]); sfx.pop();
+        updateStats('stat-know'); saveProgress();
+        pendingCard = s; pendingTimer = 0.45;
       }
     }
   }
@@ -684,10 +770,15 @@ function update(dt) {
     if (Math.abs(player.x - tr.mesh.position.x) < 5 && Math.abs(player.z - tr.mesh.position.z) < 5 && player.y < WATER_Y + 6.5) {
       tr.got = true; tr.mesh.visible = false;
       const n = trash.filter((x) => x.got).length;
+      // 小型回饋：水花粒子 + 擠壓回彈 + 輕震 + 音效，不打斷飛行
+      particles.burst(tr.mesh.position.x, WATER_Y + 0.5, tr.mesh.position.z, 14, '#bfe9ff', 6, 7, 0.6);
+      squash = 0; buzz(12); sfx.pop();
+      if (n === trash.length) { sfx.fanfare(); buzz([30, 60, 30]); }
       toast(n === trash.length ? '🧹 溪面垃圾全部清乾淨了！' : `🧹 撿起垃圾 ${n}/${trash.length}`);
-      updateStats();
+      if (coachStep === 2) setCoach(3);
+      updateStats('stat-trash'); saveProgress();
     } else if (Math.hypot(player.x - tr.mesh.position.x, player.z - tr.mesh.position.z) < 14 && player.y > WATER_Y + 6.5 && !trashHinted) {
-      trashHinted = true; toast('⬇️ 按 ▼ 貼近水面，就能撿起垃圾');
+      trashHinted = true; if (coachStep >= 2) toast(isTouch ? '⬇️ 按住 ▼ 貼近水面' : '⬇️ 按住 Shift 貼近水面');
     }
   }
 
@@ -697,7 +788,8 @@ function update(dt) {
     const dx = tg.x - player.x, dz = tg.z - player.z;
     const ang = Math.atan2(-dx * fz + dz * fx, dx * fx + dz * fz);
     $('compass-arrow').style.transform = `rotate(${(ang * 180) / Math.PI - 90}deg)`;
-    $('compass-label').textContent = `${tg.index + 1}. ${tg.name}・${Math.round(Math.hypot(dx, dz) * 20)} m`;
+    const label = `${tg.index + 1}. ${tg.name}・${Math.round(Math.hypot(dx, dz) * 2) * 10} m`;
+    if (label !== lastCompass) { $('compass-label').textContent = label; lastCompass = label; }
     $('compass').classList.remove('hidden');
   } else {
     $('compass').classList.add('hidden');
@@ -710,13 +802,21 @@ const _wp = new THREE.Vector3();
 function cullLabels() {
   for (const l of allLabels) {
     l.getWorldPosition(_wp);
-    l.visible = _wp.distanceTo(camera.position) > 45;
+    l.visible = _wp.distanceTo(camera.position) > 60;
   }
 }
 
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const realDt = Math.min(clock.getDelta(), 0.05);
+  // 頓幀用真實時間計時，避免被放慢的時間卡住
+  if (hitStop > 0) { hitStop -= realDt; timeScale = 0.05; } else timeScale = 1;
+  const dt = realDt * timeScale;
   t += dt;
+  if (pendingCard) {
+    pendingTimer -= realDt;
+    if (pendingTimer <= 0) { const c = pendingCard; pendingCard = null; openCard(c); }
+  }
+  particles.update(dt);
   if (running && !paused) update(dt);
   else if (!running) {
     // 開始畫面：相機緩慢環繞
@@ -726,7 +826,10 @@ function frame() {
   } else {
     for (const s of stations) s.ring.rotation.y += dt * 1.5;
   }
-  if (running) { drawMini(); cullLabels(); }
+  if (running) {
+    miniTimer -= realDt;
+    if (miniTimer <= 0) { miniTimer = 1 / 15; drawMini(); cullLabels(); }
+  }
   renderer.render(scene, camera);
 
   // 自動降低解析度（手機效能）
@@ -748,9 +851,66 @@ function onResize() {
   setupMini();
 }
 addEventListener('resize', onResize);
+// 切到背景時自動暫停、音效靜音
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { suspendAudio(); if (running && !paused) { paused = true; show('pause'); } }
+  else resumeAudio();
+});
+$('btn-resume').onclick = () => { hide('pause'); paused = false; unlockAudio(); };
+
+// 設定
+function syncSettingsUI() {
+  $('set-sound').checked = settings.sound;
+  $('set-haptics').checked = settings.haptics;
+  $('set-motion').checked = settings.reduceMotion;
+  $('set-quality').value = settings.quality;
+  $('set-haptics-row').classList.toggle('hidden', !navigator.vibrate);
+}
+$('btn-settings').onclick = () => { paused = true; sfx.tap(); syncSettingsUI(); show('settings'); };
+$('btn-settings-close').onclick = () => { hide('settings'); paused = false; };
+$('set-sound').onchange = (e) => { unlockAudio(); setSound(e.target.checked); };
+$('set-haptics').onchange = (e) => { settings.haptics = e.target.checked; saveSettings(); buzz(20); };
+$('set-motion').onchange = (e) => { settings.reduceMotion = e.target.checked; saveSettings(); };
+$('set-quality').onchange = (e) => {
+  settings.quality = e.target.value; saveSettings();
+  pixelRatio = qualityRatio(); fpsChecked = settings.quality !== 'auto';
+  renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
+};
+$('btn-reset').onclick = () => {
+  try { localStorage.removeItem(PKEY); } catch (_) { /* ignore */ }
+  location.reload();
+};
+if (settings.quality !== 'auto') fpsChecked = true;
+
+// 還原進度
+{
+  const pr = loadProgress();
+  if (pr && (pr.s?.length || pr.t?.length)) {
+    for (const st of stations) if (pr.s.includes(st.id)) {
+      st.collected = true; st.beamMat.color.set('#5fd3a0'); st.beamMat.opacity = 0.12; st.ringMat.color.set('#5fd3a0');
+    }
+    for (const i of pr.t || []) if (trash[i]) { trash[i].got = true; trash[i].mesh.visible = false; }
+    flightTime = pr.time || 0;
+    if (Array.isArray(pr.p)) { player.x = pr.p[0]; player.z = pr.p[1]; player.yaw = pr.p[2]; player.y = Math.max(groundAt(player.x, player.z), WATER_Y) + 12; }
+    $('btn-start').textContent = `繼續飛行（已收集 ${pr.s.length}/${stations.length}）`;
+    show('btn-restart');
+  }
+}
+
+// 靜態場景不必每幀更新矩陣
+scene.traverse((o) => {
+  if (o === bird || bird.children.includes(o) || o.parent?.parent === bird || o.isPoints) return;
+  if (o.isMesh && !trash.some((tr) => tr.mesh === o) && !stations.some((st) => st.ring === o)) {
+    o.updateMatrix(); o.matrixAutoUpdate = false;
+  }
+});
+
 setupMini();
-hide('loading');
-requestAnimationFrame(frame);
+// 事先編譯著色器，避免第一次看到光柱時卡頓
+renderer.compileAsync(scene, camera).catch(() => {}).finally(() => {
+  hide('loading');
+  requestAnimationFrame(frame);
+});
 
 $('btn-auto').onclick = () => {
   autopilot = !autopilot;

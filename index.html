@@ -18,13 +18,13 @@
       <div class="pill" id="stat-know">📖 0/9</div>
       <div class="pill" id="stat-trash">🧹 0/0</div>
       <button class="pill btn" id="btn-auto" aria-label="自動導航">🧭 自動</button>
-      <button class="pill btn" id="btn-sources" aria-label="資料來源">📚</button>
+      <button class="pill btn" id="btn-settings" aria-label="設定與資料來源">⚙️ 📚</button>
     </div>
     <canvas id="minimap" width="160" height="110"></canvas>
     <div id="compass"><div id="compass-arrow">➤</div><div id="compass-label"></div></div>
     <div id="toast"></div>
-    <div id="hint">左下搖桿：前進／轉彎　右下按鈕：上升／下降</div>
-    <div id="joystick"><div id="stick"></div></div>
+    <div id="hint"></div>
+    <div id="joyzone"><div id="joystick"><div id="stick"></div></div></div>
     <div id="alt-buttons">
       <button class="round" id="btn-up" aria-label="上升">▲</button>
       <button class="round" id="btn-down" aria-label="下降">▼</button>
@@ -47,6 +47,7 @@
       </ul>
       <p class="small">手機：左下搖桿移動、右下 ▲▼ 調整高度<br />電腦：WASD／方向鍵移動、空白鍵上升、Shift 下降</p>
       <button id="btn-start" class="cta">開始飛行</button>
+      <button id="btn-restart" class="ghost hidden">從頭開始</button>
       <p class="tiny">地圖為依經緯度概略繪製的示意圖，非實際比例。所有知識內容皆附資料來源。</p>
     </div>
   </div>
@@ -77,6 +78,7 @@
   <div id="result" class="overlay hidden">
     <div class="panel">
       <div class="big-icon">🏅</div>
+      <div id="result-stars" class="stars"></div>
       <h2 id="result-title"></h2>
       <p id="result-text"></p>
       <button id="btn-result-continue" class="cta">繼續探索</button>
@@ -91,6 +93,36 @@
       <p class="small">遊戲中的地理、生態、歷史內容皆整理自下列資料。地圖為示意，河道與地點位置為依經緯度概略換算。</p>
       <ol id="sources-list"></ol>
       <button id="btn-sources-close" class="cta">關閉</button>
+    </div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="settings" class="overlay hidden">
+    <div class="panel scroll">
+      <h2>⚙️ 設定</h2>
+      <label class="row"><span>🔊 音效</span><input type="checkbox" id="set-sound" /></label>
+      <label class="row" id="set-haptics-row"><span>📳 震動回饋</span><input type="checkbox" id="set-haptics" /></label>
+      <label class="row"><span>🌀 減少畫面晃動</span><input type="checkbox" id="set-motion" /></label>
+      <label class="row"><span>🖥️ 畫質</span>
+        <select id="set-quality">
+          <option value="auto">自動</option>
+          <option value="low">省電（較順）</option>
+          <option value="high">清晰</option>
+        </select>
+      </label>
+      <button id="btn-sources" class="row linkrow">📚 資料來源<span>›</span></button>
+      <button id="btn-settings-close" class="cta">完成</button>
+      <button id="btn-reset" class="ghost">清除進度，從頭開始</button>
+    </div>
+  </div>
+
+  <!-- 暫停 -->
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <div class="big-icon">⏸️</div>
+      <h2>暫停中</h2>
+      <p>翠鳥停在樹枝上休息，準備好就繼續吧！</p>
+      <button id="btn-resume" class="cta">繼續飛行</button>
     </div>
   </div>
 

@@ -91,16 +91,27 @@ button { font: inherit; cursor: pointer; }
 }
 #toast.show { opacity: 1; }
 #hint {
-  position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); left: 50%;
-  transform: translateX(-50%); font-size: 12px; color: white; text-shadow: 0 1px 3px rgba(0,0,0,0.6);
-  white-space: nowrap; pointer-events: none; transition: opacity 1s;
+  position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); left: 50%;
+  transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  font-size: 14px; font-weight: 700; color: white; text-align: center;
+  background: rgba(11, 61, 79, 0.78); padding: 8px 14px; border-radius: 14px;
+  pointer-events: none !important; transition: opacity 0.6s;
+}
+#hint:empty, #hint.fade { opacity: 0; }
+#hint.pulse { animation: pulse 0.5s ease-out; }
+@keyframes pulse { 0% { transform: translateX(-50%) scale(0.85); } 60% { transform: translateX(-50%) scale(1.06); } 100% { transform: translateX(-50%) scale(1); } }
+/* 浮動搖桿：左半邊任何地方都能按 */
+#joyzone {
+  position: absolute; left: 0; bottom: 0; width: 55%; height: 62%;
+  touch-action: none;
 }
 #joystick {
   position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
   width: 130px; height: 130px; border-radius: 50%;
-  background: rgba(253, 250, 243, 0.25); border: 2px solid rgba(253, 250, 243, 0.6);
-  touch-action: none;
+  background: rgba(253, 250, 243, 0.18); border: 2px solid rgba(253, 250, 243, 0.5);
+  pointer-events: none; opacity: 0.7; transition: opacity 0.15s, background 0.15s;
 }
+#joystick.active { opacity: 1; background: rgba(253, 250, 243, 0.3); border-color: rgba(255, 210, 122, 0.95); }
 #stick {
   position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
   border-radius: 50%; background: rgba(253, 250, 243, 0.85); box-shadow: 0 2px 8px rgba(0,0,0,0.25);
@@ -113,7 +124,23 @@ button { font: inherit; cursor: pointer; }
   width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(253, 250, 243, 0.7);
   background: rgba(27, 143, 199, 0.55); color: white; font-size: 22px; touch-action: none;
 }
-.round.active { background: rgba(240, 138, 36, 0.85); }
+.round.active { background: rgba(240, 138, 36, 0.9); transform: scale(0.92); }
+.round { transition: transform 0.08s, background 0.08s; }
+.pill.bump { animation: bump 0.35s cubic-bezier(.34,1.56,.64,1); }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); background: #ffe2b0; } 100% { transform: scale(1); } }
+.stars { font-size: 30px; letter-spacing: 4px; margin: 4px 0; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #e3ecef; font-size: 16px; min-height: 48px; }
+.row input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--kingfisher); }
+.row select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #c9d6db; background: white; }
+.cta:active, .opt:active, .pill.btn:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) { .pill.bump, #hint.pulse { animation: none; } }
+/* 橫向手機：HUD 更精簡 */
+@media (max-height: 480px) and (orientation: landscape) {
+  #joystick { width: 110px; height: 110px; }
+  #hint { bottom: 14px; font-size: 12px; }
+  .round { width: 54px; height: 54px; }
+  #btn-quiz { bottom: 14px; }
+}
 #btn-quiz {
   position: absolute; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 150px); left: 50%; transform: translateX(-50%);
   white-space: nowrap;
@@ -138,3 +165,5 @@ button { font: inherit; cursor: pointer; }
   #joystick, #alt-buttons { opacity: 0.6; }
   #minimap { width: 220px; height: 151px; }
 }
+
+.linkrow { width: 100%; border: 0; border-bottom: 1px solid #e3ecef; background: none; color: var(--ink); text-align: left; cursor: pointer; }
