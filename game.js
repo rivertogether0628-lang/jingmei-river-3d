@@ -19,6 +19,8 @@ const TUNE = {
 const KEY = "crystal-bird-v1";
 const save = Object.assign({ best: 0, bank: 0, owned: ["jade"], skin: "jade", tiers: {}, mute: false, fishEver: 0, burstEver: 0, trashEver: 0, ch: 0, notes: {}, seen: {} },
   (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+// 故事換成景美溪之前的進度不沿用；水晶和羽色保留
+if (save.river !== "jingmei") Object.assign(save, { river: "jingmei", ch: 0, notes: {} });
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 // ---------- 任務 ----------
@@ -603,7 +605,7 @@ function chapterDone() {
   state = "talk"; run.burst = 0; sfx.burst(); $("tip").hidden = true; show("none"); const c = chapter(), i = run.ch;
   setTimeout(() => { clearAll(); talk(c.outro, () => quiz([c.quiz, sortQuiz(run.picked)], bonus => {
     const last = i === CHAPTERS.length - 1, pay = run.gems + bonus + 30; save.ch = Math.max(save.ch, i + 1); save.bank += pay; store(); state = "over"; show("over"); sfx.fish();
-    $("over-title").textContent = last ? "瓦磘溝亮起來了" : `第 ${i + 1} 章完成`; $("over-score").textContent = "";
+    $("over-title").textContent = last ? "景美溪亮起來了" : `第 ${i + 1} 章完成`; $("over-score").textContent = "";
     stats([["件垃圾", run.trash], ["則筆記", 3], ["水晶", run.gems], ["河水清澈", Math.round(CLEAR[i][1] * 100) + "%"]]); $("over-q").hidden = true;
     $("over-bank").textContent = `帶回 ${pay} 顆水晶，共有 ${save.bank} 顆`; $("over-real").hidden = !last;
     $("btn-again").textContent = last ? "自由飛行" : "下一章"; $("btn-again").onclick = () => last ? start("free") : playChapter(i + 1); $("btn-again").focus({ preventScroll: true });
