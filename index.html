@@ -1,159 +1,178 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b3d4f" />
-  <meta name="description" content="扮演一隻翠鳥，沿著景美溪從石碇飛到新店溪匯流口，探索景美溪的地理、生態與歷史。" />
-  <title>翠鳥飛過景美溪｜3D 探索遊戲</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐦</text></svg>" />
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<title>水晶小藍鳥 3D</title>
+<meta name="description" content="陪小藍鳥飛過瓦磘溝，俯衝撿垃圾、收集河川筆記、回答問題。五章故事，讓河水慢慢變清。">
+<meta name="theme-color" content="#073438">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='34' r='26' fill='%231fa9ae'/><path d='M12 42q20-8 40 0-4 16-20 16T12 42z' fill='%23f6fbff'/><circle cx='22' cy='32' r='7' fill='%230c2230'/><circle cx='42' cy='32' r='7' fill='%230c2230'/><path d='m27 40 5 6 5-6z' fill='%23f4a62e'/></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面：3D 溪谷滿版；首頁文字靠左、小鳥靠右，手機改為上下。單一配色：溪水深青、奶白、鳥喙橘 */
+:root {
+  color-scheme: dark;
+  --deep: #07343f; --panel: rgba(6, 45, 56, .82); --line: rgba(190, 240, 240, .28);
+  --cream: #f7fdfb; --soft: #c5e6e6; --beak: #ffb145; --beak-ink: #3b1e00; --gem: #6ce8f7; --hurt: #ff7d7d;
+  --display: "LXGW WenKai TC", "Kaiti TC", "BiauKai", serif;
+  --text: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --sl: max(16px, env(safe-area-inset-left, 0px)); --sr: max(16px, env(safe-area-inset-right, 0px));
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--deep); color: var(--cream); font: 16px/1.55 var(--text); -webkit-user-select: none; user-select: none; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+button { font: 700 1rem var(--text); color: var(--cream); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; min-height: 44px; padding: .5rem 1rem; cursor: pointer; }
+button:hover { border-color: var(--gem); }
+button:focus-visible { outline: 3px solid var(--beak); outline-offset: 3px; }
+.go { background: var(--beak); color: var(--beak-ink); border: 0; font-size: 1.2rem; padding: .8rem 2.4rem; border-radius: 18px; box-shadow: 0 5px 0 #b86f12; }
+.go:active { transform: translateY(4px); box-shadow: 0 1px 0 #b86f12; }
+svg { display: block; fill: currentColor; }
+
+.sheet { position: fixed; inset: 0; pointer-events: none; padding: calc(var(--st) + 24px) var(--sr) calc(var(--sb) + 24px) max(var(--sl), 6vw); display: flex; flex-direction: column; justify-content: center; }
+.sheet > * { pointer-events: auto; width: min(400px, 100%); }
+#menu, #over { background: linear-gradient(90deg, rgba(4, 40, 52, .78), rgba(4, 40, 52, .45) 38%, transparent 62%); gap: 16px; }
+h1, h2 { font-family: var(--display); font-weight: 700; line-height: 1.08; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.6rem, 6vw, 3.4rem); }
+h2 { font-size: 2.1rem; }
+p { margin: 0; color: var(--soft); }
+h3 { font: 700 .875rem var(--text); margin: 0 0 6px; color: var(--soft); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row p { font-variant-numeric: tabular-nums; }
+.quests { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .9375rem; }
+.quests li { display: flex; justify-content: space-between; gap: 12px; }
+.quests b { color: var(--beak); white-space: nowrap; }
+.quests .done { color: var(--gem); }
+.skins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.skins button { padding: 8px 2px; font-size: .8125rem; line-height: 1.3; display: grid; justify-items: center; gap: 4px; }
+.skins i { width: 26px; height: 26px; border-radius: 50% 50% 50% 12%; border: 2px solid var(--cream); }
+.skins [aria-pressed=true] { border: 2px solid var(--beak); }
+.skins small { font-size: .8125rem; font-weight: 500; color: var(--soft); }
+#say { min-height: 1.5em; font-size: .9375rem; color: var(--beak); }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+.tl { position: absolute; top: calc(var(--st) + 12px); left: var(--sl); text-shadow: 0 2px 8px rgba(0, 40, 50, .6); }
+#score { font: 700 2.3rem/1 var(--text); font-variant-numeric: tabular-nums; }
+#meta { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#combo { font-weight: 700; color: #ffe08a; }
+.tr { position: absolute; top: calc(var(--st) + 12px); right: var(--sr); display: flex; gap: 8px; align-items: center; }
+.tr button, .corner button { width: 44px; padding: 0; display: grid; place-items: center; }
+#hearts { display: flex; gap: 3px; color: var(--hurt); margin-right: 4px; filter: drop-shadow(0 2px 4px rgba(0, 40, 50, .5)); }
+#hearts svg.off { opacity: .25; color: #fff; }
+.corner { position: fixed; top: calc(var(--st) + 12px); right: var(--sr); }
+#burst { position: absolute; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 22px); width: 88px; height: 88px; border-radius: 50%; padding: 5px; border: 0; background: conic-gradient(var(--gem) var(--p, 0%), rgba(6, 45, 56, .7) 0); display: grid; }
+#burst span { border-radius: 50%; background: var(--deep); display: grid; place-content: center; justify-items: center; font-size: .875rem; line-height: 1.2; color: var(--soft); }
+#burst.full span { background: var(--gem); color: var(--deep); }
+#burst.full { animation: throb .7s ease-in-out infinite alternate; }
+@keyframes throb { to { transform: scale(1.1); } }
+#tip { position: absolute; left: 50%; bottom: calc(var(--sb) + 28px); transform: translateX(-50%); background: var(--panel); border-radius: 14px; padding: .6rem 1.1rem; font-weight: 700; text-align: center; width: max-content; max-width: calc(100% - 32px); }
+#clear { width: 150px; height: 9px; margin-block: 5px; border-radius: 5px; background: #5e552e; overflow: hidden; }
+#clear i { display: block; height: 100%; background: var(--gem); transition: width .4s; }
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.chapters button { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: .3rem .9rem; font-size: .9375rem; }
+.chapters span { flex: 1; } .chapters b { color: var(--beak); } .chapters small { color: var(--gem); font-size: .8125rem; }
+button:disabled { cursor: default; color: #8fb4b6; border-color: transparent; } button:disabled b { color: inherit; }
+#card { background: rgba(4, 40, 52, .62); align-items: center; padding-left: var(--sl); }
+.paper { background: var(--cream); color: var(--deep); border-radius: 20px; padding: 24px; width: min(480px, 100%) !important; display: grid; gap: 10px; justify-items: start; }
+.paper p { color: #1d4c56; font-size: 1.125rem; } .paper #card-no { font-size: .9375rem; font-weight: 700; color: #0b6f86; } .paper small { font-size: .8125rem; color: #47707a; }
+#talk, #quiz { background: linear-gradient(90deg, rgba(4, 40, 52, .88), rgba(4, 40, 52, .6) 38%, transparent 62%); gap: 16px; }
+.who { display: flex; align-items: center; gap: 14px; } .who svg { width: 84px; height: 84px; flex: none; } .who h3 { font: 700 1.5rem var(--display); color: var(--cream); margin: 0; }
+#talk-text { font-size: 1.375rem; line-height: 1.6; color: var(--cream); min-height: 4.8em; }
+#quiz .go { width: auto; align-self: start; }
+#quiz-q { font-size: 1.7rem; line-height: 1.3; } #quiz-a { display: grid; gap: 8px; } #quiz-a button { text-align: left; min-height: 52px; font-size: 1.0625rem; }
+#quiz-a .yes { background: #1f8a5b; color: #fff; } #quiz-a .no { text-decoration: line-through; } #quiz-say { min-height: 3em; color: var(--cream); }
+#book { background: var(--deep); justify-content: flex-start; padding-left: var(--sl); align-items: center; gap: 12px; } #book > * { width: min(860px, 100%); } #book .row { justify-content: space-between; }
+#book-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; align-content: start; -webkit-user-select: text; user-select: text; }
+#book-list h3 { grid-column: 1 / -1; margin: 12px 0 0; font-size: 1rem; color: var(--beak); } #book-list article { background: #0d4653; border-radius: 12px; padding: 12px 14px; } #book-list .off { opacity: .6; }
+#book-list h4 { margin: 0 0 4px; } #book-list p { font-size: .9375rem; } #book-list small { font-size: .8125rem; color: #9ccccf; } a { color: var(--beak); }
+#zone { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font: 700 2.4rem var(--display); text-shadow: 0 3px 14px rgba(0, 40, 50, .75); opacity: 0; transition: opacity .5s; }
+#zone.on { opacity: 1; }
+#pops b { position: absolute; transform: translate(-50%, -50%); font-size: 1.15rem; text-shadow: 0 2px 6px rgba(0, 40, 50, .8); animation: pop .8s ease-out forwards; white-space: nowrap; }
+@keyframes pop { to { transform: translate(-50%, -230%); opacity: 0; } }
+#flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(transparent 40%, rgba(255, 80, 80, .7)); }
+#pause { background: rgba(4, 40, 52, .72); align-items: center; padding-left: var(--sl); text-align: center; gap: 14px; }
+#pause .row { justify-content: center; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.stats div { display: grid; }
+.stats dt { font-size: .875rem; color: var(--soft); order: 2; }
+.stats dd { margin: 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.big { font: 700 3.4rem/1 var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  #menu, #over, #talk, #quiz { justify-content: flex-end; align-items: center; padding-left: var(--sl); gap: 11px; padding-bottom: calc(var(--sb) + 16px); background: linear-gradient(0deg, rgba(4, 40, 52, .94) 38%, rgba(4, 40, 52, .6) 56%, transparent 68%); }
+  #score { font-size: 1.9rem; }
+  #tip { bottom: calc(var(--sb) + 124px); }
+  h1 { font-size: 2.4rem; }
+  #zone { font-size: 2rem; }
+  .who svg { width: 60px; height: 60px; } #talk-text { font-size: 1.1875rem; min-height: 5em; } #quiz-q { font-size: 1.4rem; }
+  .chapters { grid-template-columns: repeat(5, minmax(0, 1fr)); } .chapters button { justify-content: center; } .chapters span, .chapters small { display: none; } #menu .go { padding-inline: 1.2rem; } #menu .row button { padding-inline: .8rem; }
+}
+@media (max-height: 560px) { #menu .how, #menu h3 { display: none; } #menu, #over { gap: 8px; } h1 { font-size: 2rem; } }
+@media (prefers-reduced-motion: reduce) { #burst.full { animation: none; } }
+</style>
 </head>
 <body>
-  <canvas id="scene"></canvas>
+<div id="stage"></div>
+<div id="flash"></div>
 
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div id="topbar">
-      <button class="pill btn" id="stat-know" aria-label="打開河川筆記">📖 0/9</button>
-      <button class="pill btn" id="stat-trash" aria-label="打開垃圾圖鑑">🧹 0/0</button>
-      <button class="pill btn" id="btn-auto" aria-label="自動導航">🧭 自動</button>
-      <button class="pill btn" id="btn-settings" aria-label="設定與資料來源">⚙️ 📚</button>
-    </div>
-    <canvas id="minimap" width="160" height="110"></canvas>
-    <div id="compass"><div id="compass-arrow">➤</div><div id="compass-label"></div></div>
-    <div id="toast"></div>
-    <div id="say" role="status"><span id="say-face"></span><span id="say-text"></span></div>
-    <div id="hint"></div>
-    <div id="joyzone"><div id="joystick"><div id="stick"></div></div></div>
-    <div id="alt-buttons">
-      <button class="round" id="btn-up" aria-label="上升">▲</button>
-      <button class="round" id="btn-down" aria-label="下降">▼</button>
-    </div>
-    <button id="btn-quiz" class="cta hidden">🎓 挑戰景美溪小測驗</button>
-  </div>
+<section id="menu" class="sheet">
+  <h1>水晶小藍鳥</h1>
+  <p class="how">瓦磘溝的記憶被垃圾蓋住了。陪小藍鳥飛過五個章節，撿垃圾、找筆記，把河救回來。</p>
+  <div class="row"><button class="go" id="btn-play">開始故事</button><button id="btn-free">自由飛行</button><button id="btn-book">河川筆記</button></div>
+  <ol class="chapters" id="chapters"></ol>
+  <div><h3>羽色　<span id="bank"></span></h3><div class="skins" id="skins"></div></div>
+  <p id="say" role="status"></p>
+</section>
+<div class="corner" id="corner"><button id="btn-mute0" aria-label="聲音"></button></div>
 
-  <!-- 開始畫面 -->
-  <div id="start" class="overlay">
-    <div class="panel">
-      <h1>翠鳥飛過景美溪</h1>
-      <p class="sub">3D 河川探索遊戲</p>
-      <p>垃圾漂進溪裡，小水滴快要忘記自己是誰了。陪小藍鳥從石碇飛到新店溪，把景美溪的記憶找回來。</p>
-      <ul class="howto">
-        <li>🎯 飛進 <b>光柱</b>，解鎖 9 則景美溪知識</li>
-        <li>🧹 低飛掠過水面撿 <b>垃圾</b>，學會怎麼分類，溪水也會變清</li>
-        <li>🎓 收集完所有知識後，挑戰小測驗</li>
-        <li>🧭 「自動導航」開啟時，只要往前推搖桿，小藍鳥會自己飛向下一個光柱</li>
-      </ul>
-      <p class="small">手機：左下搖桿移動、右下 ▲▼ 調整高度<br />電腦：WASD／方向鍵移動、空白鍵上升、Shift 下降</p>
-      <button id="btn-start" class="cta">開始飛行</button>
-      <button id="btn-restart" class="ghost hidden">從頭開始</button>
-      <p class="tiny">地圖為依經緯度概略繪製的示意圖，非實際比例。所有知識內容皆附資料來源。<br />小藍鳥是原創角色，外形和真正的翠鳥不同。</p>
-    </div>
-  </div>
+<div id="hud" hidden>
+  <div class="tl"><div id="score">0</div><div id="meta"></div><div id="clear" role="img"><i></i></div><div id="combo"></div></div>
+  <div class="tr"><div id="hearts" role="img" aria-label="生命"></div><button id="btn-mute" aria-label="聲音"></button><button id="btn-pause" aria-label="暫停"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button></div>
+  <div id="zone"></div><div id="pops"></div><div id="tip" role="status" hidden></div>
+  <button id="burst" aria-label="綻放"><span><svg width="22" height="28" viewBox="0 0 22 28"><path d="M11 0 22 10 11 28 0 10z"/></svg>綻放</span></button>
+</div>
 
-  <!-- 知識卡 -->
-  <div id="card" class="overlay hidden">
-    <div class="panel">
-      <div class="big-icon" id="card-icon"></div>
-      <h2 id="card-title"></h2>
-      <p id="card-text"></p>
-      <div class="srcs" id="card-sources"></div>
-      <button id="btn-card-close" class="cta">繼續飛行</button>
-    </div>
-  </div>
+<section id="pause" class="sheet" hidden>
+  <h2>休息一下</h2>
+  <p>移動：滑鼠、拖曳或方向鍵<br>俯衝：點一下或空白鍵<br>綻放：右下水晶鈕或 E 鍵</p>
+  <div class="row"><button class="go" id="btn-resume">繼續飛</button><button id="btn-quit">結束這趟</button></div>
+</section>
 
-  <!-- 對話 -->
-  <div id="talk" class="overlay low hidden">
-    <div class="panel">
-      <div class="speaker"><span id="talk-face"></span><b id="talk-name"></b></div>
-      <p id="talk-text"></p>
-      <button id="btn-talk-next" class="cta">下一句</button>
-      <button id="btn-talk-skip" class="ghost">跳過對話</button>
-    </div>
-  </div>
+<section id="card" class="sheet" hidden>
+  <div class="paper"><svg width="54" height="54" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3C20 22 11 30 11 41a21 21 0 0 0 42 0C53 30 44 22 32 3z" fill="#3fb2ea"/><circle cx="25" cy="42" r="3.4" fill="#0a3550"/><circle cx="40" cy="42" r="3.4" fill="#0a3550"/><path d="M28 49q4 4 8 0" stroke="#0a3550" stroke-width="2.5" fill="none"/></svg>
+  <p id="card-no"></p><h2 id="card-title"></h2><p id="card-text"></p><small id="card-src"></small><button class="go" id="btn-card">記住了，繼續飛</button></div>
+</section>
 
-  <!-- 河川筆記 -->
-  <div id="book" class="overlay hidden">
-    <div class="panel scroll">
-      <h2>📖 河川筆記</h2>
-      <h3>景美溪的記憶</h3>
-      <ul id="book-know" class="book"></ul>
-      <h3>垃圾圖鑑</h3>
-      <p class="small">實際排出方式依各縣市環保局規定為準。</p>
-      <ul id="book-trash" class="book"></ul>
-      <button id="btn-book-close" class="cta">關閉</button>
-    </div>
-  </div>
+<section id="talk" class="sheet" hidden>
+  <div class="who"><svg id="talk-face" viewBox="0 0 64 64" aria-hidden="true"></svg><h3 id="talk-name"></h3></div>
+  <p id="talk-text" role="status"></p>
+  <div class="row"><button class="go" id="btn-next">下一句</button><button id="btn-skip">跳過對話</button></div>
+</section>
 
-  <!-- 測驗 -->
-  <div id="quiz" class="overlay hidden">
-    <div class="panel">
-      <p class="small" id="quiz-progress"></p>
-      <h2 id="quiz-q"></h2>
-      <div id="quiz-options"></div>
-      <p id="quiz-feedback"></p>
-      <button id="btn-quiz-next" class="cta hidden">下一題</button>
-    </div>
-  </div>
+<section id="quiz" class="sheet" hidden>
+  <h3 id="quiz-no"></h3><h2 id="quiz-q"></h2><div id="quiz-a"></div><p id="quiz-say" role="status"></p><button class="go" id="btn-quiz" hidden>繼續</button>
+</section>
 
-  <!-- 結果 -->
-  <div id="result" class="overlay hidden">
-    <div class="panel">
-      <div class="big-icon">🏅</div>
-      <div id="result-stars" class="stars"></div>
-      <h2 id="result-title"></h2>
-      <p id="result-text"></p>
-      <button id="btn-result-continue" class="cta">繼續探索</button>
-      <button id="btn-result-retry" class="ghost">重新測驗</button>
-    </div>
-  </div>
+<section id="book" class="sheet" hidden>
+  <div class="row"><h2>河川筆記</h2><button id="btn-shut">回首頁</button></div><div id="book-list"></div>
+</section>
 
-  <!-- 資料來源 -->
-  <div id="sources" class="overlay hidden">
-    <div class="panel scroll">
-      <h2>📚 資料來源</h2>
-      <p class="small">遊戲中的地理、生態、歷史內容皆整理自下列資料。地圖為示意，河道與地點位置為依經緯度概略換算。</p>
-      <ol id="sources-list"></ol>
-      <button id="btn-sources-close" class="cta">關閉</button>
-    </div>
-  </div>
+<section id="over" class="sheet" hidden>
+  <h2 id="over-title"></h2>
+  <div class="big" id="over-score"></div>
+  <dl class="stats" id="over-stats"></dl>
+  <div id="over-q"><h3>任務</h3><ul class="quests" id="over-quests"></ul></div>
+  <p id="over-bank"></p>
+  <p id="over-real" hidden>遊戲裡的河乾淨了，真正的河還在等你。<a href="https://simple-join-river-togather.vercel.app/">看看最近的河川活動</a></p>
+  <div class="row"><button class="go" id="btn-again">再飛一次</button><button id="btn-home">回首頁</button></div>
+</section>
 
-  <!-- 設定 -->
-  <div id="settings" class="overlay hidden">
-    <div class="panel scroll">
-      <h2>⚙️ 設定</h2>
-      <label class="row"><span>🔊 音效</span><input type="checkbox" id="set-sound" /></label>
-      <label class="row" id="set-haptics-row"><span>📳 震動回饋</span><input type="checkbox" id="set-haptics" /></label>
-      <label class="row"><span>🌀 減少畫面晃動</span><input type="checkbox" id="set-motion" /></label>
-      <label class="row"><span>🖥️ 畫質</span>
-        <select id="set-quality">
-          <option value="auto">自動</option>
-          <option value="low">省電（較順）</option>
-          <option value="high">清晰</option>
-        </select>
-      </label>
-      <button id="btn-sources" class="row linkrow">📚 資料來源<span>›</span></button>
-      <button id="btn-settings-close" class="cta">完成</button>
-      <button id="btn-reset" class="ghost">清除進度，從頭開始</button>
-    </div>
-  </div>
-
-  <!-- 暫停 -->
-  <div id="pause" class="overlay hidden">
-    <div class="panel">
-      <div class="big-icon">⏸️</div>
-      <h2>暫停中</h2>
-      <p>小藍鳥停在樹枝上休息，準備好就繼續吧！</p>
-      <button id="btn-resume" class="cta">繼續飛行</button>
-    </div>
-  </div>
-
-  <div id="loading" class="overlay"><div class="panel"><p>載入中…</p></div></div>
-
-  <script type="importmap">
-    { "imports": { "three": "./vendor/three.module.min.js" } }
-  </script>
-  <script type="module" src="js/main.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="bird.js"></script>
+<script src="story.js"></script>
+<script src="game.js"></script>
 </body>
 </html>

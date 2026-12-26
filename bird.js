@@ -1,8 +1,7 @@
-// 水晶小藍鳥：原創角色模型，全部由程式產生，無外部素材。
-import * as THREE from 'three';
+// 水晶小藍鳥：模型。只依賴傳入的 THREE，網頁遊戲與 GLB 匯出共用。
 
 // 把許多小零件（含頂點顏色）合併成一個幾何體，減少繪製次數
-export function Baker() {
+function Baker(THREE) {
   const parts = [];
   return {
     // color: 色碼，或 (局部座標, 轉換後座標) => THREE.Color
@@ -32,17 +31,25 @@ export function Baker() {
     }
   };
 }
-export function lin(_, hex) { return new THREE.Color(hex); } // r170 會自動轉成線性色彩
-export function trs(_, pos, scale, rot) {
+function lin(THREE, hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
+function trs(THREE, pos, scale, rot) {
   return new THREE.Matrix4().compose(new THREE.Vector3(...pos),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(...(scale || [1, 1, 1])));
 }
 
-const SKIN = { id: "jade", head: 0x1fa9ae, headLight: 0x5fd8d3, body: 0x168f9b, cover: 0x1a9c9c, wing: 0x1c6fc0, tip: 0x1c3f9e, white: 0xf6fbff, shade: 0xb9d9ee, brow: 0x1c5f96, gem: 0x35cdea };
+const BIRD_SKINS = [
+  { id: "jade", name: "翡翠藍", cost: 0, head: 0x1fa9ae, headLight: 0x5fd8d3, body: 0x168f9b, cover: 0x1a9c9c, wing: 0x1c6fc0, tip: 0x1c3f9e, white: 0xf6fbff, shade: 0xb9d9ee, brow: 0x1c5f96, gem: 0x35cdea },
+  { id: "sakura", name: "櫻花粉", cost: 150, head: 0xef8fb0, headLight: 0xffd0dc, body: 0xe0759c, cover: 0xf09ab8, wing: 0xc4568f, tip: 0x7d3a86, white: 0xfffafa, shade: 0xf5cfdc, brow: 0x9c3f74, gem: 0xff86c0 },
+  { id: "sunset", name: "夕陽橘", cost: 400, head: 0xf08a3c, headLight: 0xffcf7a, body: 0xdb6a34, cover: 0xf0a040, wing: 0xc8412f, tip: 0x7c2440, white: 0xfffaf0, shade: 0xf6d9b6, brow: 0x96321f, gem: 0xffc23d },
+  { id: "night", name: "星夜紫", cost: 800, head: 0x6a5fd0, headLight: 0xb9b4ff, body: 0x4b45a8, cover: 0x5e63cf, wing: 0x31388f, tip: 0x191d55, white: 0xf1f0ff, shade: 0xbfc0ee, brow: 0x2a2a78, gem: 0xa98bff }
+];
 
 // makeMat(kind, {color}) 可換材質；kind: feather | gloss | gem
-export function buildBird(makeMat) {
-  const skin = SKIN;
+function buildBird(THREE, skin, makeMat) {
+  skin = skin || BIRD_SKINS[0];
+  makeMat = makeMat || ((kind, o) => kind === "gem"
+    ? new THREE.MeshStandardMaterial({ color: lin(THREE, o.color), emissive: lin(THREE, o.color), emissiveIntensity: 0.45, roughness: 0.1, flatShading: true })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === "gloss" ? 0.2 : 0.75 }));
   const L = h => lin(THREE, h), V = (x, y, z) => new THREE.Vector3(x, y, z);
   const C = {}; for (const k in skin) if (typeof skin[k] === "number") C[k] = L(skin[k]);
   const mix = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
@@ -180,3 +187,4 @@ export function buildBird(makeMat) {
   mesh(feet, "Toes", fb, "gloss");
   return { root, body, head, eyes, wings, crystal, gem, feet };
 }
+if (typeof module !== "undefined") module.exports = { buildBird, BIRD_SKINS, Baker, lin, trs };
