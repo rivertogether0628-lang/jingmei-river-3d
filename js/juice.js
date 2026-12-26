@@ -103,7 +103,11 @@ export class Particles {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
-    const m = new THREE.PointsMaterial({ size: 1.1, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const c = document.createElement('canvas'); c.width = c.height = 32; // 圓形柔邊，不要方塊
+    const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.8, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.points = new THREE.Points(g, m);
     this.points.frustumCulled = false;
     for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -9999;

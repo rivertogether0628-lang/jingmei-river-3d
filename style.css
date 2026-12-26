@@ -87,7 +87,8 @@ button { font: inherit; cursor: pointer; }
 #toast {
   position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
   background: rgba(11, 61, 79, 0.85); color: white; padding: 8px 16px; border-radius: 999px;
-  font-weight: 700; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+  font-weight: 700; opacity: 0; transition: opacity 0.3s; pointer-events: none !important;
+  width: max-content; max-width: calc(100% - 32px); text-align: center; text-wrap: balance;
 }
 #toast.show { opacity: 1; }
 #hint {
@@ -158,8 +159,8 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 480px) {
   .pill { font-size: 12px; padding: 5px 9px; }
   #topbar { gap: 4px; }
-  #minimap { width: 120px; height: 84px; }
-  #compass { max-width: calc(100% - 30px); top: calc(max(10px, env(safe-area-inset-top)) + 96px); }
+  #minimap { width: 120px; height: 84px; top: calc(max(10px, env(safe-area-inset-top)) + 42px); }
+  #compass { max-width: calc(100% - 150px); }
 }
 @media (min-width: 900px) {
   #joystick, #alt-buttons { opacity: 0.6; }
@@ -167,3 +168,44 @@ button { font: inherit; cursor: pointer; }
 }
 
 .linkrow { width: 100%; border: 0; border-bottom: 1px solid #e3ecef; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+
+/* 開始畫面：露出主角，面板靠左（寬螢幕）或靠下（手機） */
+#start { background: none; backdrop-filter: none; }
+@media (max-width: 899px) and (orientation: portrait) {
+  #start { align-items: flex-end; }
+  #start .panel { max-height: 64%; padding: 16px 18px; }
+}
+@media (min-width: 900px) { #start { justify-content: flex-start; padding-left: 6vw; } }
+@media (orientation: landscape) and (max-width: 899px) {
+  #start { justify-content: flex-start; } #start .panel { width: 58%; }
+}
+
+/* 對話 */
+.overlay.low { align-items: flex-end; background: rgba(8, 40, 52, 0.25); backdrop-filter: none; }
+.speaker { display: flex; align-items: center; gap: 12px; font-size: 18px; color: var(--kingfisher-dark); }
+.speaker svg { width: 60px; height: 60px; display: block; }
+#talk .panel { text-align: left; }
+#talk-text { font-size: 17px; min-height: 3.3em; }
+#talk .ghost { display: inline-block; margin: 0 0 0 10px; padding: 12px 8px; }
+#say {
+  position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 96px); transform: translate(-50%, -8px);
+  width: max-content; max-width: min(520px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px;
+  background: rgba(253, 250, 243, 0.95); border-radius: 16px; box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+  font-size: 15px; font-weight: 600; line-height: 1.5;
+  opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none !important;
+}
+#say.show { opacity: 1; transform: translate(-50%, 0); }
+#say svg { width: 40px; height: 40px; display: block; flex: none; }
+#say-face { flex: none; }
+@media (max-width: 480px) { #say { top: calc(max(10px, env(safe-area-inset-top)) + 138px); font-size: 14px; } }
+
+/* 河川筆記 */
+.panel h3 { margin: 18px 0 4px; font-size: 16px; color: var(--kingfisher); }
+.book { list-style: none; margin: 0; padding: 0; }
+.book li { padding: 12px 0; border-bottom: 1px solid #e3ecef; }
+.book p { margin: 4px 0; font-size: 15px; }
+.book .srcs { border: 0; padding: 0; margin: 4px 0 0; }
+.book .locked { color: var(--muted); font-size: 14px; }
+.panel:focus-visible, button:focus-visible { outline: 3px solid var(--belly); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #say { transition: none; } }

@@ -15,14 +15,15 @@
   <!-- HUD -->
   <div id="hud" class="hidden">
     <div id="topbar">
-      <div class="pill" id="stat-know">📖 0/9</div>
-      <div class="pill" id="stat-trash">🧹 0/0</div>
+      <button class="pill btn" id="stat-know" aria-label="打開河川筆記">📖 0/9</button>
+      <button class="pill btn" id="stat-trash" aria-label="打開垃圾圖鑑">🧹 0/0</button>
       <button class="pill btn" id="btn-auto" aria-label="自動導航">🧭 自動</button>
       <button class="pill btn" id="btn-settings" aria-label="設定與資料來源">⚙️ 📚</button>
     </div>
     <canvas id="minimap" width="160" height="110"></canvas>
     <div id="compass"><div id="compass-arrow">➤</div><div id="compass-label"></div></div>
     <div id="toast"></div>
+    <div id="say" role="status"><span id="say-face"></span><span id="say-text"></span></div>
     <div id="hint"></div>
     <div id="joyzone"><div id="joystick"><div id="stick"></div></div></div>
     <div id="alt-buttons">
@@ -35,20 +36,19 @@
   <!-- 開始畫面 -->
   <div id="start" class="overlay">
     <div class="panel">
-      <div class="big-icon">🐦</div>
       <h1>翠鳥飛過景美溪</h1>
       <p class="sub">3D 河川探索遊戲</p>
-      <p>你是一隻翠鳥，從石碇的源流出發，沿著景美溪一路飛到新店溪匯流口。</p>
+      <p>垃圾漂進溪裡，小水滴快要忘記自己是誰了。陪小藍鳥從石碇飛到新店溪，把景美溪的記憶找回來。</p>
       <ul class="howto">
         <li>🎯 飛進 <b>光柱</b>，解鎖 9 則景美溪知識</li>
-        <li>🧹 低飛掠過水面，撿起漂流的 <b>垃圾</b></li>
+        <li>🧹 低飛掠過水面撿 <b>垃圾</b>，學會怎麼分類，溪水也會變清</li>
         <li>🎓 收集完所有知識後，挑戰小測驗</li>
-        <li>🧭 「自動導航」開啟時，只要往前推搖桿，翠鳥會自己飛向下一個光柱</li>
+        <li>🧭 「自動導航」開啟時，只要往前推搖桿，小藍鳥會自己飛向下一個光柱</li>
       </ul>
       <p class="small">手機：左下搖桿移動、右下 ▲▼ 調整高度<br />電腦：WASD／方向鍵移動、空白鍵上升、Shift 下降</p>
       <button id="btn-start" class="cta">開始飛行</button>
       <button id="btn-restart" class="ghost hidden">從頭開始</button>
-      <p class="tiny">地圖為依經緯度概略繪製的示意圖，非實際比例。所有知識內容皆附資料來源。</p>
+      <p class="tiny">地圖為依經緯度概略繪製的示意圖，非實際比例。所有知識內容皆附資料來源。<br />小藍鳥是原創角色，外形和真正的翠鳥不同。</p>
     </div>
   </div>
 
@@ -60,6 +60,29 @@
       <p id="card-text"></p>
       <div class="srcs" id="card-sources"></div>
       <button id="btn-card-close" class="cta">繼續飛行</button>
+    </div>
+  </div>
+
+  <!-- 對話 -->
+  <div id="talk" class="overlay low hidden">
+    <div class="panel">
+      <div class="speaker"><span id="talk-face"></span><b id="talk-name"></b></div>
+      <p id="talk-text"></p>
+      <button id="btn-talk-next" class="cta">下一句</button>
+      <button id="btn-talk-skip" class="ghost">跳過對話</button>
+    </div>
+  </div>
+
+  <!-- 河川筆記 -->
+  <div id="book" class="overlay hidden">
+    <div class="panel scroll">
+      <h2>📖 河川筆記</h2>
+      <h3>景美溪的記憶</h3>
+      <ul id="book-know" class="book"></ul>
+      <h3>垃圾圖鑑</h3>
+      <p class="small">實際排出方式依各縣市環保局規定為準。</p>
+      <ul id="book-trash" class="book"></ul>
+      <button id="btn-book-close" class="cta">關閉</button>
     </div>
   </div>
 
@@ -121,7 +144,7 @@
     <div class="panel">
       <div class="big-icon">⏸️</div>
       <h2>暫停中</h2>
-      <p>翠鳥停在樹枝上休息，準備好就繼續吧！</p>
+      <p>小藍鳥停在樹枝上休息，準備好就繼續吧！</p>
       <button id="btn-resume" class="cta">繼續飛行</button>
     </div>
   </div>

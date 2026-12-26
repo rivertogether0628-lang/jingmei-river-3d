@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { SOURCES, RIVER_LONLAT, TRIBUTARIES, XINDIAN_LONLAT, STATIONS, QUIZ } from './data.js';
+import { SOURCES, RIVER_LONLAT, TRIBUTARIES, XINDIAN_LONLAT, STATIONS, QUIZ, TRASH_TYPES } from './data.js';
+import { WHO, INTRO, AFTER, CLEANED, ending } from './story.js';
+import { buildBird, Baker, trs } from './bird.js';
+import { trashGeo, dropGeo } from './props.js';
 import { settings, saveSettings, unlockAudio, setSound, suspendAudio, resumeAudio, setAmbient, sfx, buzz, Particles, easeOutBack } from './juice.js';
 
 // ---------------------------------------------------------------
@@ -154,7 +157,7 @@ const distAt = (x, z) => gridSample(dists, x, z);
 // ---------------------------------------------------------------
 // 水面
 // ---------------------------------------------------------------
-const waterMat = new THREE.MeshPhongMaterial({ color: '#3d93b5', shininess: 90, specular: '#cfefff', transparent: true, opacity: 0.88 });
+const waterMat = new THREE.MeshPhongMaterial({ color: '#3d93b5', shininess: 90, specular: '#6f97a8', transparent: true, opacity: 0.88 });
 function ribbon(w) {
   const n = w.samples.length;
   const pos = [], idx = [];
@@ -193,8 +196,12 @@ for (const w of waterways.slice(1, 4)) {
 // 樹木與房屋（Instanced，手機友善）
 // ---------------------------------------------------------------
 {
-  const treeGeo = new THREE.ConeGeometry(2.2, 7, 6); treeGeo.translate(0, 3.5, 0);
-  const treeMat = new THREE.MeshLambertMaterial({ color: '#2f6b35' });
+  const T = (p, s) => trs(THREE, p, s);
+  const treeGeo = Baker()
+    .add(new THREE.CylinderGeometry(0.35, 0.45, 2, 4, 1, true), T([0, 1, 0]), 0x8a5a3a)
+    .add(new THREE.ConeGeometry(2.3, 4.4, 6, 1, true), T([0, 3.6, 0]), 0xb9d9a8)
+    .add(new THREE.ConeGeometry(1.7, 3.8, 6, 1, true), T([0, 5.9, 0]), 0xe4f7cf).build();
+  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const maxTrees = isTouch ? 1800 : 3200;
   const trees = new THREE.InstancedMesh(treeGeo, treeMat, maxTrees);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -211,17 +218,26 @@ for (const w of waterways.slice(1, 4)) {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28);
     m.compose(p, q, s);
     trees.setMatrixAt(n, m);
-    trees.setColorAt(n, col.setHSL(0.27 + Math.random() * 0.07, 0.45, 0.22 + Math.random() * 0.12));
+    trees.setColorAt(n, col.setHSL(0.26 + Math.random() * 0.1, 0.5, 0.3 + Math.random() * 0.14));
     n++;
   }
   trees.count = n;
   scene.add(trees);
 
   // 房屋：臺北市區（木柵、景美）較密，深坑、石碇老街附近少量
-  const houseGeo = new THREE.BoxGeometry(1, 1, 1); houseGeo.translate(0, 0.5, 0);
-  const houseMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const roof = new THREE.ConeGeometry(0.78, 0.3, 4, 1).rotateY(Math.PI / 4);
+  const houseGeo = Baker()
+    .add(new THREE.BoxGeometry(1, 1, 1), T([0, 0.5, 0]), 0xffffff)
+    .add(roof, T([0, 1.14, 0]), 0xc8705a).build();
+  const houseMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const towerGeo = Baker() // 大樓：平頂加水塔
+    .add(new THREE.BoxGeometry(1, 1, 1), T([0, 0.5, 0]), 0xffffff)
+    .add(new THREE.BoxGeometry(0.4, 0.08, 0.4), T([0.15, 1.04, 0.1]), 0x9fb4bc).build();
+  const taken = new Set(); // 每格只蓋一棟，房屋才不會疊在一起
   const maxHouses = isTouch ? 700 : 1100;
   const houses = new THREE.InstancedMesh(houseGeo, houseMat, maxHouses);
+  const towers = new THREE.InstancedMesh(towerGeo, houseMat, maxHouses);
+  let nt = 0;
   const towns = [
     { c: toXZ([121.545, 24.9925]), r: 70, k: 1 },   // 景美
     { c: toXZ([121.566, 24.9870]), r: 60, k: 1 },   // 木柵
@@ -231,27 +247,31 @@ for (const w of waterways.slice(1, 4)) {
     { c: toXZ([121.659, 24.9875]), r: 12, k: 0.6 }, // 石碇老街
   ];
   n = 0; tries = 0;
-  while (n < maxHouses && tries < maxHouses * 20) {
+  while (n + nt < maxHouses && tries < maxHouses * 20) {
     tries++;
     const t = towns[Math.floor(Math.random() * towns.length)];
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * t.r;
-    const x = t.c.x + Math.cos(a) * r, z = t.c.y + Math.sin(a) * r;
+    const big = t.r > 40, cell = big ? 8 : 4.5;
+    const x = Math.round((t.c.x + Math.cos(a) * r) / cell) * cell, z = Math.round((t.c.y + Math.sin(a) * r) / cell) * cell;
     const h = groundAt(x, z), d = distAt(x, z);
     if (d < 7 || h > 9) continue;
     const slope = Math.abs(groundAt(x + 3, z) - groundAt(x - 3, z)) + Math.abs(groundAt(x, z + 3) - groundAt(x, z - 3));
     if (slope > 2.5) continue;
-    const big = t.r > 40;
+    const lot = `${cell}:${x}:${z}`;
+    if (taken.has(lot)) continue;
+    taken.add(lot);
     const sx = big ? 3 + Math.random() * 4 : 2 + Math.random() * 1.8, sz = big ? 3 + Math.random() * 4 : 2 + Math.random() * 1.8;
-    const sy = big ? 3 + Math.random() * (Math.random() < 0.15 ? 18 : 8) : 2 + Math.random() * 3;
-    p.set(x, h - 0.2, z); s.set(sx, sy, sz);
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28);
+    // 離溪越遠樓越高，溪邊只有矮房子，才不會擋住飛行視線
+    const sy = big ? 2.5 + Math.random() * clamp(d / 6, 2, 11) : 2 + Math.random() * 2.5;
+    p.set(x, h - 0.4, z); s.set(sx, sy, sz);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.3 + Math.random() * 0.25);
     m.compose(p, q, s);
-    houses.setMatrixAt(n, m);
-    houses.setColorAt(n, col.setHSL(0.08 + Math.random() * 0.1, 0.15, 0.62 + Math.random() * 0.25));
-    n++;
+    const tall = sy > 6.5, set = tall ? towers : houses, at = tall ? nt++ : n++;
+    set.setMatrixAt(at, m);
+    set.setColorAt(at, col.setHSL(0.08 + Math.random() * 0.1, 0.15, 0.66 + Math.random() * 0.24));
   }
-  houses.count = n;
-  scene.add(houses);
+  houses.count = n; towers.count = nt;
+  scene.add(houses, towers);
 }
 
 // ---------------------------------------------------------------
@@ -328,13 +348,7 @@ const stations = STATIONS.map((st, i) => {
 const trash = [];
 let trashHinted = false;
 {
-  const bottleGeo = new THREE.CylinderGeometry(0.45, 0.45, 1.8, 8); bottleGeo.rotateZ(Math.PI / 2);
-  const bagGeo = new THREE.IcosahedronGeometry(0.9, 0);
-  const mats = [
-    new THREE.MeshLambertMaterial({ color: '#e8f4f8', emissive: '#334' }),
-    new THREE.MeshLambertMaterial({ color: '#ff6f61', emissive: '#311' }),
-    new THREE.MeshLambertMaterial({ color: '#f4f1e8', emissive: '#222' }),
-  ];
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#222222' });
   const main = waterways[0];
   const count = 24;
   for (let i = 0; i < count; i++) {
@@ -343,60 +357,35 @@ let trashHinted = false;
     const tan = main.curve.getTangentAt(t);
     const hw = main.w0 + (main.w1 - main.w0) * t;
     const off = (Math.random() - 0.5) * hw * 1.2;
-    const mesh = new THREE.Mesh(i % 3 === 1 ? bagGeo : bottleGeo, mats[i % 3]);
+    const mesh = new THREE.Mesh(trashGeo(TRASH_TYPES[i % TRASH_TYPES.length].id), mat);
     mesh.position.set(p.x - tan.z * off, WATER_Y + 0.3, p.z + tan.x * off);
     mesh.rotation.y = Math.random() * 6.28;
-    mesh.scale.setScalar(1.3);
+    mesh.scale.setScalar(2.6);
     scene.add(mesh);
-    trash.push({ mesh, phase: Math.random() * 6.28, got: false });
+    trash.push({ mesh, type: TRASH_TYPES[i % TRASH_TYPES.length], phase: Math.random() * 6.28, got: false });
   }
 }
 
 // ---------------------------------------------------------------
-// 翠鳥模型（原創低多邊形造型：藍色背部、橘色腹部、長嘴）
+// 水晶小藍鳥（原創角色，模型在 bird.js）與同行的小水滴
 // ---------------------------------------------------------------
 const bird = new THREE.Group();
-const wings = [];
-{
-  const blue = new THREE.MeshLambertMaterial({ color: '#1f8fd0', emissive: '#06263a' });
-  const teal = new THREE.MeshLambertMaterial({ color: '#25b3c7', emissive: '#052a30' });
-  const orange = new THREE.MeshLambertMaterial({ color: '#f08a24', emissive: '#3a1a00' });
-  const dark = new THREE.MeshLambertMaterial({ color: '#1b1b1b' });
-  const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+const model = buildBird((kind, o) => kind === 'gem'
+  ? new THREE.MeshPhongMaterial({ color: o.color, emissive: o.color, emissiveIntensity: 0.45, shininess: 120, flatShading: true })
+  : kind === 'gloss'
+    ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#556677' })
+    : new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0a1a1c' }));
+const wings = model.wings;
+wings.forEach((w, i) => { w.userData.side = i ? 1 : -1; });
+model.root.scale.setScalar(0.95);
+model.root.position.y = -1.3;
+bird.add(model.root);
+bird.scale.setScalar(1.25);
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), blue);
-  body.scale.set(0.75, 0.7, 1.25);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), orange);
-  belly.scale.set(0.68, 0.55, 1.05); belly.position.set(0, -0.22, 0.05);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), blue);
-  head.position.set(0, 0.32, 1.15);
-  const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), orange);
-  cheek.position.set(0, 0.12, 1.25); cheek.scale.set(1.15, 0.7, 0.9);
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), white);
-  throat.position.set(0, -0.05, 1.5);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.3, 6), dark);
-  beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.25, 2.25);
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), dark); eyeL.position.set(0.42, 0.45, 1.45);
-  const eyeR = eyeL.clone(); eyeR.position.x = -0.42;
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.9), teal);
-  tail.position.set(0, 0.05, -1.45);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 2.0), teal);
-  stripe.position.set(0, 0.62, -0.25);
-  bird.add(body, belly, head, cheek, throat, beak, eyeL, eyeR, tail, stripe);
-  for (const side of [1, -1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(0.55 * side, 0.25, 0.1);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.1), blue);
-    wing.position.x = 1.1 * side;
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.7), teal);
-    tip.position.set(2.4 * side, 0, -0.15);
-    pivot.add(wing, tip);
-    pivot.userData.side = side;
-    bird.add(pivot);
-    wings.push(pivot);
-  }
-  bird.scale.setScalar(1.25);
-}
+const drop = new THREE.Group();
+drop.add(new THREE.Mesh(dropGeo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#88aabb', emissive: '#0b2a38' })));
+drop.scale.setScalar(2);
+scene.add(drop);
 scene.add(bird);
 const particles = new Particles(scene, 180);
 
@@ -417,13 +406,14 @@ function saveProgress() {
       t: trash.map((x, i) => (x.got ? i : -1)).filter((i) => i >= 0),
       time: flightTime,
       p: [Math.round(player.x), Math.round(player.z), +player.yaw.toFixed(2)],
+      told: storyTold,
     }));
   } catch (_) { /* ignore */ }
 }
 function loadProgress() {
   try { return JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (_) { return null; }
 }
-let flightTime = 0;
+let flightTime = 0, storyTold = false;
 const input = { jx: 0, jy: 0, up: false, down: false, keys: new Set() };
 let running = false, paused = true;
 
@@ -504,8 +494,56 @@ function sourceLinks(keys) {
 function show(id) { $(id).classList.remove('hidden'); }
 function hide(id) { $(id).classList.add('hidden'); }
 
+// 對話：開場與結局用面板（自己按下一句），飛行途中用氣泡，不打斷操作
+function face(who) { return `<svg viewBox="0 0 64 64" aria-hidden="true">${WHO[who].svg}</svg>`; }
+let talkLines = [], talkDone = null, talkLast = '';
+function talk(lines, last, done) {
+  talkLast = last;
+  paused = true; hush(); talkLines = [...lines]; talkDone = done;
+  show('talk'); nextLine();
+}
+function nextLine() {
+  const l = talkLines.shift();
+  if (!l) { endTalk(); return; }
+  $('talk-face').innerHTML = face(l[0]);
+  $('talk-name').textContent = WHO[l[0]].name;
+  $('talk-text').textContent = l[1];
+  $('btn-talk-next').textContent = talkLines.length ? '下一句' : talkLast;
+  $('btn-talk-skip').classList.toggle('hidden', !talkLines.length);
+}
+function endTalk() { talkLines = []; hide('talk'); paused = false; const d = talkDone; talkDone = null; if (d) d(); }
+$('btn-talk-next').onclick = () => { sfx.tap(); nextLine(); };
+$('btn-talk-skip').onclick = () => { sfx.tap(); endTalk(); };
+
+let sayQueue = [], sayLeft = 0;
+function say(lines) { sayQueue.push(...lines); }
+function hush() { sayQueue = []; sayLeft = 0; $('say').classList.remove('show'); }
+function updateSay(dt) {
+  if (sayLeft > 0) { sayLeft -= dt; if (sayLeft <= 0) $('say').classList.remove('show'); return; }
+  if (sayLeft > -0.35) { sayLeft -= dt; return; } // 兩句之間留一點空檔
+  const l = sayQueue.shift();
+  if (!l) return;
+  $('say-face').innerHTML = face(l[0]);
+  $('say-text').textContent = `${WHO[l[0]].name}：${l[1]}`;
+  $('say').classList.add('show');
+  sayLeft = 2.2 + l[1].length * 0.13;
+}
+
+// 河川筆記：看過的知識卡與撿過的垃圾
+function openBook() {
+  paused = true; sfx.tap();
+  const item = (open, title, text, srcs) => open
+    ? `<li><b>${title}</b><p>${text}</p><div class="srcs">${sourceLinks(srcs)}</div></li>`
+    : '<li class="locked">還沒找到</li>';
+  $('book-know').innerHTML = stations.map((s) => item(s.collected, `${s.icon} ${s.name}`, s.text, s.sources)).join('');
+  $('book-trash').innerHTML = TRASH_TYPES.map((k) => item(trash.some((x) => x.got && x.type === k), k.name, k.text, k.sources)).join('');
+  show('book');
+}
+$('stat-know').onclick = openBook; $('stat-trash').onclick = openBook;
+$('btn-book-close').onclick = () => { hide('book'); paused = false; sfx.tap(); };
+
 function openCard(st) {
-  paused = true;
+  paused = true; hush(); cardOpen = st;
   sfx.chime();
   $('card-icon').textContent = st.icon;
   $('card-title').textContent = `${st.index + 1}. ${st.name}`;
@@ -513,14 +551,18 @@ function openCard(st) {
   $('card-sources').innerHTML = sourceLinks(st.sources);
   show('card');
 }
+let cardOpen = null;
+function finale() {
+  show('btn-quiz');
+  sfx.fanfare(); buzz([30, 60, 30, 60, 60]);
+  toast('🎉 9 則知識全部收集完成！');
+}
 $('btn-card-close').onclick = () => {
   hide('card'); paused = false; sfx.tap();
   if (coachStep === 1) setCoach(2);
   if (stations.every((s) => s.collected)) {
-    show('btn-quiz');
-    sfx.fanfare(); buzz([30, 60, 30, 60, 60]);
-    toast('🎉 9 則知識全部收集完成！');
-  }
+    talk(ending(trash.every((x) => x.got)), '我準備好了', finale);
+  } else if (cardOpen) say(AFTER[cardOpen.id] || []);
 };
 
 $('sources-list').innerHTML = Object.values(SOURCES)
@@ -530,9 +572,9 @@ $('btn-sources').onclick = () => { paused = true; sfx.tap(); hide('settings'); s
 $('btn-sources-close').onclick = () => { hide('sources'); paused = false; };
 
 let toastTimer = 0;
-function toast(msg) {
+function toast(msg, ms = 1600) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 // 測驗
@@ -571,7 +613,7 @@ $('btn-quiz-next').onclick = () => {
   if (qi < QUIZ.length) { renderQ(); return; }
   hide('quiz');
   const trashGot = trash.filter((t) => t.got).length;
-  const stars = 1 + (score >= 5 ? 1 : 0) + (score === QUIZ.length && trashGot >= trash.length * 0.8 ? 1 : 0);
+  const stars = 1 + (score >= 6 ? 1 : 0) + (score === QUIZ.length && trashGot >= trash.length * 0.8 ? 1 : 0);
   $('result-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
   $('result-title').textContent = stars === 3 ? '景美溪守護翠鳥！' : stars === 2 ? '景美溪小專家！' : '再飛一趟景美溪吧！';
   const mm = Math.floor(flightTime / 60), ss = Math.round(flightTime % 60);
@@ -579,7 +621,7 @@ $('btn-quiz-next').onclick = () => {
   $('result-text').innerHTML =
     `測驗答對 <b>${score} / ${QUIZ.length}</b> 題，撿起 <b>${trashGot} / ${trash.length}</b> 件垃圾，飛行 <b>${mm} 分 ${ss} 秒</b>。<br>` +
     (stars < 3 ? '<span class="small">三顆星條件：測驗全對，並撿起八成以上的垃圾。</span><br>' : '') +
-    (trashGot < trash.length ? '溪面上還有垃圾沒撿完，低飛掠過水面就能撿起來喔！' : '溪面乾乾淨淨，翠鳥最喜歡乾淨的河川了！');
+    (trashGot < trash.length ? '溪面上還有垃圾沒撿完，低飛掠過水面就能撿起來喔！' : '溪面的垃圾都清掉了，小水滴謝謝你！');
   show('result');
 };
 $('btn-quiz').onclick = startQuiz;
@@ -589,11 +631,14 @@ $('btn-result-continue').onclick = () => { hide('result'); paused = false; };
 $('btn-start').onclick = () => {
   unlockAudio(); sfx.tap();
   hide('start'); show('hud'); setupMini();
+  drop.scale.setScalar(2);
   running = true; paused = false;
   const done = stations.filter((s) => s.collected).length;
   setCoach(done > 0 ? (trash.some((x) => x.got) ? 3 : 2) : 0);
   if (stations.every((s) => s.collected)) show('btn-quiz');
   updateStats();
+  first = true;
+  if (!storyTold) talk(INTRO, '出發！', () => { storyTold = true; saveProgress(); });
 };
 $('btn-restart').onclick = () => {
   try { localStorage.removeItem(PKEY); } catch (_) { /* ignore */ }
@@ -659,6 +704,21 @@ let pendingCard = null, pendingTimer = 0;
 let miniTimer = 0, lastCompass = '';
 let fpsFrames = 0, fpsTime = 0, fpsChecked = false;
 
+const _drop = new THREE.Vector3();
+let clean = 0;
+const MURKY = new THREE.Color('#6d7350'), CLEAR = new THREE.Color('#2f9fc6');
+function paintWater() { waterMat.color.copy(MURKY).lerp(CLEAR, clean); waterMat.opacity = 0.95 - clean * 0.1; }
+// 小藍鳥的姿勢：翅膀張開拍動、身體前傾、腳往後收
+function posture(flying, rate) {
+  const flap = flying ? Math.sin(t * rate) * 0.55 : Math.sin(t * 5) * 0.3;
+  for (const w of wings) w.rotation.z = (1.5 + flap) * w.userData.side;
+  model.root.rotation.x = running ? 0.35 : 0;
+  model.head.rotation.x = running ? -0.25 : 0;
+  model.head.rotation.z = Math.sin(t * 1.3) * 0.05;
+  model.feet.rotation.x = 0.8;
+  model.crystal.rotation.z = Math.sin(t * 3) * 0.12;
+}
+
 function nextTarget() { return stations.find((s) => !s.collected); }
 
 function update(dt) {
@@ -715,8 +775,16 @@ function update(dt) {
     bird.scale.set(1.25 * sx, 1.25 * sy, 1.25 * sx);
   }
   setAmbient(clamp(1 - (player.y - WATER_Y) / 25, 0, 1));
-  const flap = player.speed > 2 || up ? Math.sin(t * (up ? 22 : 14)) * 0.7 : Math.sin(t * 4) * 0.15 + 0.2;
-  for (const w of wings) w.rotation.z = flap * w.userData.side;
+  posture(player.speed > 2 || up, up ? 22 : 14);
+  updateSay(dt);
+  // 小水滴跟在右前方
+  const sfx1 = Math.sin(player.yaw), sfz1 = Math.cos(player.yaw);
+  _drop.set(player.x + sfx1 * 3 - sfz1 * 5.5, player.y + 0.6 + Math.sin(t * 2.2) * 0.5, player.z + sfz1 * 3 + sfx1 * 5.5);
+  drop.position.lerp(_drop, 1 - Math.exp(-7 * dt));
+  drop.rotation.set(0, player.yaw + Math.PI - 0.2, Math.sin(t * 2.2) * 0.12);
+  // 撿得越多，溪水越清
+  clean += (trash.filter((x) => x.got).length / trash.length - clean) * (1 - Math.exp(-1.5 * dt));
+  paintWater();
 
   // 相機（第三人稱）
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
@@ -774,7 +842,9 @@ function update(dt) {
       particles.burst(tr.mesh.position.x, WATER_Y + 0.5, tr.mesh.position.z, 14, '#bfe9ff', 6, 7, 0.6);
       squash = 0; buzz(12); sfx.pop();
       if (n === trash.length) { sfx.fanfare(); buzz([30, 60, 30]); }
-      toast(n === trash.length ? '🧹 溪面垃圾全部清乾淨了！' : `🧹 撿起垃圾 ${n}/${trash.length}`);
+      const isNew = trash.filter((x) => x.got && x.type === tr.type).length === 1;
+      toast(n === trash.length ? '🧹 溪面垃圾全部清乾淨了！' : `🧹 ${tr.type.name}：${tr.type.how}`, isNew ? 3200 : 1800);
+      for (const [f, who, line] of CLEANED) if (n === Math.ceil(trash.length * f)) say([[who, line]]);
       if (coachStep === 2) setCoach(3);
       updateStats('stat-trash'); saveProgress();
     } else if (Math.hypot(player.x - tr.mesh.position.x, player.z - tr.mesh.position.z) < 14 && player.y > WATER_Y + 6.5 && !trashHinted) {
@@ -819,12 +889,22 @@ function frame() {
   particles.update(dt);
   if (running && !paused) update(dt);
   else if (!running) {
-    // 開始畫面：相機緩慢環繞
-    const a = t * 0.05;
-    camera.position.set(-60 + Math.cos(a) * 260, 140, Math.sin(a) * 200);
-    camera.lookAt(0, 0, 0);
+    // 開始畫面：小藍鳥在溪谷上空盤旋，鏡頭在牠前方；面板在左邊（寬）或下方（窄）
+    const wide = innerWidth >= 900, sway = Math.sin(t * 0.4) * 0.25;
+    const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), dist = wide ? 11 : 12;
+    bird.position.set(player.x, player.y + Math.sin(t * 2) * 0.3, player.z);
+    bird.rotation.set(0, player.yaw + sway * 0.6, 0);
+    posture(false);
+    drop.position.set(player.x + fx * 1.5 - fz * 3.4, player.y - 0.2 + Math.sin(t * 2.2) * 0.3, player.z + fz * 1.5 + fx * 3.4);
+    drop.rotation.set(0, player.yaw, Math.sin(t * 2.2) * 0.12);
+    drop.scale.setScalar(1.3);
+    camera.position.set(player.x + fx * dist, player.y + 1.2, player.z + fz * dist);
+    const off = wide ? 3.4 : 0; // 鏡頭往左看，主角就落在右半邊
+    camera.lookAt(player.x - fz * off, player.y - (wide ? 0 : 3.2), player.z + fx * off);
+    paintWater();
   } else {
     for (const s of stations) s.ring.rotation.y += dt * 1.5;
+    posture(!$('talk').classList.contains('hidden'), 9);
   }
   if (running) {
     miniTimer -= realDt;
@@ -890,7 +970,8 @@ if (settings.quality !== 'auto') fpsChecked = true;
       st.collected = true; st.beamMat.color.set('#5fd3a0'); st.beamMat.opacity = 0.12; st.ringMat.color.set('#5fd3a0');
     }
     for (const i of pr.t || []) if (trash[i]) { trash[i].got = true; trash[i].mesh.visible = false; }
-    flightTime = pr.time || 0;
+    flightTime = pr.time || 0; storyTold = true;
+    clean = trash.filter((x) => x.got).length / trash.length;
     if (Array.isArray(pr.p)) { player.x = pr.p[0]; player.z = pr.p[1]; player.yaw = pr.p[2]; player.y = Math.max(groundAt(player.x, player.z), WATER_Y) + 12; }
     $('btn-start').textContent = `繼續飛行（已收集 ${pr.s.length}/${stations.length}）`;
     show('btn-restart');
@@ -899,7 +980,6 @@ if (settings.quality !== 'auto') fpsChecked = true;
 
 // 靜態場景不必每幀更新矩陣
 scene.traverse((o) => {
-  if (o === bird || bird.children.includes(o) || o.parent?.parent === bird || o.isPoints) return;
   if (o.isMesh && !trash.some((tr) => tr.mesh === o) && !stations.some((st) => st.ring === o)) {
     o.updateMatrix(); o.matrixAutoUpdate = false;
   }

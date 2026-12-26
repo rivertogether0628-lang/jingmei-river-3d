@@ -43,7 +43,24 @@ export const SOURCES = {
     publisher: '快樂動物電子報（臺北市文山社區大學采風社 撰文）',
     url: 'https://enews.url.com.tw/enews/37078',
   },
+  recycle: {
+    title: '一般廢棄物回收項目排出方式',
+    publisher: '環境部',
+    url: 'https://recycle.moenv.gov.tw/QA/pdf/%E4%B8%80%E8%88%AC%E5%BB%A2%E6%A3%84%E7%89%A9%E5%9B%9E%E6%94%B6%E9%A0%85%E7%9B%AE%E6%8E%92%E5%87%BA%E6%96%B9%E5%BC%8F.pdf',
+  },
 };
+
+// 漂流垃圾：name 名稱、how 撿起時的簡短提示、text 圖鑑說明
+// 實際排出方式依各縣市環保局規定為準
+export const TRASH_TYPES = [
+  { id: 'bottle', name: '寶特瓶', how: '倒空、清洗、壓扁再回收', text: '塑膠容器要先倒空、清洗、壓扁，再交給資源回收車。', sources: ['recycle'] },
+  { id: 'bag', name: '塑膠袋', how: '乾淨的回收，髒的丟垃圾', text: '乾淨、沒有油漬的單一材質塑膠袋可以回收。沾到湯汁或油的不行，要當一般垃圾。各縣市規定可能不同。', sources: ['recycle'] },
+  { id: 'can', name: '鋁罐', how: '倒空、沖一下、壓扁再回收', text: '飲料鋁罐要先倒空，用水沖一下，壓扁後回收。', sources: ['recycle'] },
+  { id: 'cup', name: '塑膠飲料杯', how: '倒空、清洗再回收，吸管丟垃圾', text: '塑膠杯要倒空、清洗後回收。塑膠吸管不能回收，要當一般垃圾。', sources: ['recycle'] },
+  { id: 'box', name: '紙餐盒', how: '剩菜倒廚餘，擦乾淨再回收', text: '先把剩菜、剩飯倒進廚餘桶，再把餐盒稍微擦拭或沖洗，就能回收。', sources: ['recycle'] },
+  { id: 'battery', name: '廢電池', how: '交給資源回收車或超商', text: '乾電池要單獨回收，不能混進垃圾。可以交給資源回收車，也可以拿到連鎖超商、超市或量販店。', sources: ['recycle'] },
+  { id: 'tyre', name: '廢輪胎', how: '請大人交給資源回收車', text: '家裡的廢輪胎可以交給資源回收車。在溪邊看到大型垃圾，請大人幫忙通報，不要自己下水搬。', sources: ['recycle'] },
+];
 
 // 河道示意路徑（經度, 緯度），由上游（石碇）到匯流口（新店溪）
 export const RIVER_LONLAT = [
@@ -207,5 +224,17 @@ export const QUIZ = [
     options: ['盛產木材', '以木樁圍柵防禦', '有一座木造橋', '木柵動物園的名字'],
     answer: 1,
     sources: ['wenshanPlace'],
+  },
+  {
+    q: '撿到一顆廢電池，該怎麼處理？',
+    options: ['混進一般垃圾', '埋在溪邊的土裡', '交給資源回收車或連鎖超商', '和紙類一起回收'],
+    answer: 2,
+    sources: ['recycle'],
+  },
+  {
+    q: '沾滿湯汁的塑膠袋，應該丟到哪裡？',
+    options: ['資源回收', '一般垃圾', '廚餘桶', '水溝'],
+    answer: 1,
+    sources: ['recycle'],
   },
 ];
